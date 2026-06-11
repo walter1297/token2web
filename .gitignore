@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Django
+*.sqlite3
+db.sqlite3
+/staticfiles/
+
+# Secrets / env
+.env
+*.env
+secret_key
+
+# Tooling
+.claude/
+.DS_Store
+.idea/
+.vscode/

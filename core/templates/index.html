@@ -1,0 +1,248 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Session Bridge</title>
+<style>
+  :root {
+    --bg:#fff; --fg:#0a0a0a; --mut:#666; --faint:#999;
+    --line:#ededed; --line2:#e2e2e2; --accent:#0a0a0a;
+    --code-bg:#fafafa; --green:#15803d;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html { -webkit-text-size-adjust:100%; }
+  body {
+    font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+    background:var(--bg); color:var(--fg);
+    font-feature-settings:'cv11','ss01'; text-rendering:optimizeLegibility;
+    -webkit-font-smoothing:antialiased;
+    min-height:100vh; display:flex; justify-content:center;
+    padding:calc(env(safe-area-inset-top,0px) + 80px) 24px calc(env(safe-area-inset-bottom,0px) + 64px);
+  }
+  .wrap { width:100%; max-width:520px; }
+
+  .eyebrow { font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:11px; font-weight:500;
+    letter-spacing:.14em; text-transform:uppercase; color:var(--faint); margin-bottom:18px; }
+  h1 { font-size:34px; line-height:1.1; font-weight:600; letter-spacing:-.025em; }
+  .sub { color:var(--mut); font-size:15.5px; line-height:1.5; margin-top:12px; }
+  .assure { display:inline-flex; align-items:center; gap:7px; margin-top:18px;
+    font-size:13px; color:var(--mut); }
+  .dot { width:6px; height:6px; border-radius:50%; background:var(--green); flex:none; }
+  .assure b { color:var(--fg); font-weight:550; }
+
+  .lbl { font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:11px; font-weight:500;
+    letter-spacing:.1em; text-transform:uppercase; color:var(--faint); display:block; }
+  .field { margin-top:9px; border:1px solid var(--line2); border-radius:12px; overflow:hidden;
+    transition:border-color .15s, box-shadow .15s; }
+  .field:focus-within { border-color:var(--fg); box-shadow:0 0 0 3px rgba(10,10,10,.05); }
+  textarea {
+    width:100%; height:150px; resize:none; display:block; border:none; outline:none; background:transparent;
+    padding:15px 16px; color:var(--fg); font-family:ui-monospace,'SF Mono',Menlo,monospace;
+    font-size:12.5px; line-height:1.55;
+  }
+  textarea::placeholder { color:#bdbdbd; }
+  .hint { font-size:12.5px; color:var(--faint); line-height:1.5; margin-top:10px; }
+  .hint code { font-family:ui-monospace,Menlo,monospace; color:var(--mut); }
+
+  .section { margin-top:34px; }
+
+  .btn { -webkit-appearance:none; appearance:none; cursor:pointer; font:inherit;
+    display:inline-flex; align-items:center; justify-content:center; gap:8px;
+    font-size:15px; font-weight:550; border-radius:11px; transition:.14s; }
+  .btn:active { transform:translateY(.5px); }
+  .btn-primary { width:100%; padding:14px; background:var(--accent); color:#fff; border:1px solid var(--accent); }
+  .btn-primary:hover { background:#262626; }
+  .btn-primary.done { background:var(--green); border-color:var(--green); }
+  .btn-out { background:#fff; color:var(--fg); border:1px solid var(--line2); padding:13px; width:100%; }
+  .btn-out:hover { border-color:#c8c8c8; background:#fafafa; }
+
+  .error { display:none; align-items:center; gap:8px; margin-top:14px; font-size:13.5px; color:#b91c1c; }
+  .error.show { display:flex; }
+
+  /* results */
+  #result { display:none; }
+  #result.show { display:block; }
+  .meta { font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:12px; color:var(--faint);
+    letter-spacing:.04em; display:flex; gap:14px; align-items:center; }
+  .meta .ok { color:var(--green); }
+
+  .steps { margin-top:16px; border-top:1px solid var(--line); }
+  .step { display:flex; gap:16px; padding:18px 0; border-bottom:1px solid var(--line); }
+  .step .num { font-family:ui-monospace,Menlo,monospace; font-size:13px; color:var(--faint);
+    flex:none; width:18px; padding-top:1px; }
+  .step .body { flex:1; min-width:0; }
+  .step .t { font-size:15px; font-weight:550; }
+  .step .d { font-size:13.5px; color:var(--mut); line-height:1.55; margin-top:4px; }
+  .step .d b { color:var(--fg); font-weight:550; }
+  .step .d a { color:var(--fg); text-decoration:none; border-bottom:1px solid var(--line2); }
+  kbd { font-family:ui-monospace,Menlo,monospace; font-size:11.5px; color:var(--fg);
+    background:#f4f4f4; border:1px solid var(--line2); border-radius:5px; padding:1px 5px; }
+
+  .bm { display:inline-flex; align-items:center; gap:8px; margin-top:12px; padding:10px 16px;
+    border:1px solid var(--fg); border-radius:10px; background:#fff; color:var(--fg);
+    font-size:14px; font-weight:550; text-decoration:none; cursor:grab; user-select:none; }
+  .bm:active { cursor:grabbing; background:#fafafa; }
+  .draghint { font-family:ui-monospace,Menlo,monospace; font-size:11px; color:var(--faint); margin-top:9px; letter-spacing:.03em; }
+
+  details { margin-top:18px; }
+  summary { list-style:none; cursor:pointer; font-size:13.5px; color:var(--mut);
+    display:inline-flex; align-items:center; gap:6px; }
+  summary::-webkit-details-marker { display:none; }
+  summary::after { content:'+'; font-family:ui-monospace,Menlo,monospace; color:var(--faint); }
+  details[open] summary::after { content:'–'; }
+  summary:hover { color:var(--fg); }
+  .codewrap { margin-top:14px; }
+  .code { background:var(--code-bg); border:1px solid var(--line2); border-radius:10px;
+    padding:14px 15px; font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:11.5px;
+    line-height:1.55; color:#1a1a1a; max-height:140px; overflow:auto;
+    white-space:pre-wrap; word-break:break-all; }
+
+  .foot { margin-top:46px; padding-top:20px; border-top:1px solid var(--line);
+    display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; }
+  .foot .sec { font-size:12.5px; color:var(--faint); line-height:1.5; }
+  .links { display:flex; gap:16px; }
+  .links a { font-family:ui-monospace,Menlo,monospace; font-size:12px; letter-spacing:.03em;
+    color:var(--mut); text-decoration:none; }
+  .links a:hover { color:var(--fg); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="eyebrow">ChatGPT · Session Bridge</div>
+  <h1>使用 Token<br>登录 ChatGPT 账号</h1>
+  <p class="sub">粘贴账号的 Session Token，生成一段注入代码或书签，在另一个浏览器一键登录。</p>
+  <div class="assure"><span class="dot"></span><span><b>纯前端运行</b>，会话在本机浏览器处理，零数据上传服务器。</span></div>
+
+  <div class="section">
+    <label class="lbl" for="input">Session JSON</label>
+    <div class="field"><textarea id="input" placeholder='{ "user": { … }, "sessionToken": "eyJ…" }'></textarea></div>
+    <p class="hint">来源：chatgpt.com → 开发者工具 → 网络 → <code>/api/auth/session</code> 的响应。</p>
+    <button class="btn btn-primary" id="genBtn" onclick="generate()" style="margin-top:16px">生成注入代码</button>
+    <div class="error" id="errorBox"><span>✕</span><span id="errorMsg"></span></div>
+  </div>
+
+  <!-- results -->
+  <div id="result" class="section">
+    <div class="meta"><span class="ok"><span id="count">0</span> COOKIES READY</span><span>CHROME / EDGE ONLY</span></div>
+
+    <div class="steps">
+      <div class="step">
+        <div class="num">01</div>
+        <div class="body">
+          <div class="t">把书签拖到书签栏</div>
+          <div class="d">按住下方按钮拖到浏览器书签栏（<kbd>⌘⇧B</kbd> 显示书签栏）。书签已内含本次会话，可发给其他设备。</div>
+          <a class="bm" id="bm" href="#" onclick="return false;">注入 ChatGPT 会话</a>
+          <div class="draghint">↑ drag me to bookmarks bar</div>
+        </div>
+      </div>
+      <div class="step">
+        <div class="num">02</div>
+        <div class="body">
+          <div class="t">在 ChatGPT 页面点击书签</div>
+          <div class="d">建议用<b>无痕窗口</b>打开 <a href="https://chatgpt.com/" target="_blank" rel="noopener">chatgpt.com</a>，点击书签即注入并<b>自动跳转</b>。</div>
+        </div>
+      </div>
+    </div>
+
+    <details>
+      <summary>书签拖不动？改用控制台</summary>
+      <div class="codewrap">
+        <div class="step" style="border-bottom:none;padding-bottom:8px">
+          <div class="num">—</div>
+          <div class="body"><div class="d" style="margin-top:0">在 ChatGPT 页面按 <kbd>F12</kbd>（macOS <kbd>⌘⌥I</kbd>）→ <kbd>Console</kbd> → 粘贴下面代码 → <kbd>Enter</kbd>。</div></div>
+        </div>
+        <pre class="code" id="code"></pre>
+        <button class="btn btn-out" id="copyBtn" onclick="copyCode()" style="margin-top:12px">复制代码</button>
+      </div>
+    </details>
+  </div>
+
+  <div class="foot">
+    <div class="sec">含登录凭据，请勿公开分享 · 有效期约 1 小时</div>
+    <div class="links">
+      <a href="https://github.com/walter1297/" target="_blank" rel="noopener">GitHub</a>
+    </div>
+  </div>
+</div>
+
+<script>
+// ---- 全部在浏览器本地完成，不向后端发送任何会话数据 ----
+
+function findString(name, obj) {
+  if (obj && typeof obj === 'object') {
+    if (Array.isArray(obj)) {
+      for (const item of obj) { const f = findString(name, item); if (f) return f; }
+    } else {
+      if (typeof obj[name] === 'string') return obj[name];
+      for (const k in obj) { const f = findString(name, obj[k]); if (f) return f; }
+    }
+  }
+  return null;
+}
+
+function chunkToken(token) {
+  const base = '__Secure-next-auth.session-token';
+  const size = 3933;
+  if (token.length <= size) return [{ name: base, value: token }];
+  const out = []; let off = 0, i = 0;
+  while (off < token.length) {
+    out.push({ name: base + '.' + i, value: token.slice(off, off + size) });
+    off += size; i++;
+  }
+  return out;
+}
+
+function buildInject(cookies) {
+  return "(async()=>{const c=" + JSON.stringify(cookies) + ";let n=0;"
+    + "for(const o of c){await cookieStore.set({name:o.name,value:o.value,domain:'chatgpt.com',path:'/',secure:true,sameSite:'lax',expires:Date.now()+3600000});n++;}"
+    + "console.log('注入完成 '+n+' 个 cookie');"
+    + "location.href='https://chatgpt.com/?default_tab=personal&highlight_plan=plus';})();";
+}
+
+function showError(msg) {
+  document.getElementById('errorMsg').textContent = msg;
+  document.getElementById('errorBox').classList.add('show');
+  document.getElementById('result').classList.remove('show');
+}
+
+function generate() {
+  document.getElementById('errorBox').classList.remove('show');
+  const raw = document.getElementById('input').value.trim();
+  if (!raw) { showError('请先粘贴 Session JSON'); return; }
+
+  let data;
+  try { data = JSON.parse(raw); }
+  catch (e) { showError('JSON 解析失败：' + e.message); return; }
+
+  const token = findString('sessionToken', data);
+  if (!token) { showError('未找到 sessionToken 字段'); return; }
+
+  const cookies = chunkToken(token);
+  const code = buildInject(cookies);
+
+  document.getElementById('code').textContent = code;
+  document.getElementById('bm').href = 'javascript:' + encodeURIComponent(code);
+  document.getElementById('count').textContent = cookies.length;
+  document.getElementById('result').classList.add('show');
+  document.getElementById('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function copyCode() {
+  const code = document.getElementById('code').textContent;
+  const btn = document.getElementById('copyBtn');
+  const done = function () {
+    btn.textContent = '已复制 ✓';
+    setTimeout(function () { btn.textContent = '复制代码'; }, 2300);
+  };
+  navigator.clipboard.writeText(code).then(done).catch(function () {
+    const ta = document.createElement('textarea');
+    ta.value = code; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    document.execCommand('copy'); document.body.removeChild(ta); done();
+  });
+}
+</script>
+</body>
+</html>
